@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CRM Financeiro — Fatura 3.0</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <!-- Font Awesome para ícones limpos -->
+  <link rel="stylesheet" href="css/styles.css" />
+
+  <script src="js/tailwind.config.js"></script>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans antialiased min-h-screen flex flex-col">
+
+  <!-- Toast / Notificação Flutuante (Substitui alert) -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Cabeçalho Superior -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-brand-600 text-white flex items-center justify-center shadow-md shadow-brand-500/20">
+          <i class="fa-solid fa-file-invoice-dollar text-lg"></i>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-lg font-bold text-slate-900 tracking-tight">CRM Fatura 3.0</h1>
+            <span class="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Google Sheets Sync
+            </span>
+          </div>
+          <p class="text-xs text-slate-500 hidden sm:block">Controle de Parcelas, Clientes e Contas</p>
+        </div>
+      </div>
+
+      <!-- Ações Rápidas do Header -->
+      <div class="flex items-center gap-2 sm:gap-3">
+        <button onclick="openSheetsModal()" id="sheets-connect-btn" class="inline-flex items-center gap-2 px-3 py-2 rounded-xl text-xs sm:text-sm font-medium text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 transition" title="Conectar diretamente à sua planilha Google Sheets">
+          <i class="fa-solid fa-link text-emerald-600"></i>
+          <span id="sheets-btn-label" class="hidden sm:inline">Conectar Sheets</span>
+        </button>
+
+        <button onclick="openPasteModal()" class="inline-flex items-center gap-2 px-3 py-2 rounded-xl text-xs sm:text-sm font-medium text-brand-700 bg-brand-50 hover:bg-brand-100 border border-brand-200 transition" title="Colar todas as linhas copiadas direto do Google Sheets">
+          <i class="fa-solid fa-paste text-brand-600"></i>
+          <span class="hidden sm:inline">Colar do Sheets (1000+ linhas)</span>
+        </button>
+
+        <label for="csv-upload" class="cursor-pointer inline-flex items-center gap-2 px-3 py-2 rounded-xl text-xs sm:text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 transition">
+          <i class="fa-solid fa-file-import text-slate-500"></i>
+          <span class="hidden md:inline">Importar CSV</span>
+        </label>
+        <input type="file" id="csv-upload" accept=".csv,.tsv,.txt" class="hidden" />
+
+        <button onclick="exportToCSV()" class="inline-flex items-center gap-2 px-3 py-2 rounded-xl text-xs sm:text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 transition" title="Baixar planilha atualizada para o Google Sheets">
+          <i class="fa-solid fa-file-export text-emerald-600"></i>
+          <span class="hidden md:inline">Exportar CSV</span>
+        </button>
+
+        <button onclick="scrollToForm()" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold text-white bg-brand-600 hover:bg-brand-700 shadow-sm shadow-brand-600/20 transition">
+          <i class="fa-solid fa-plus"></i>
+          <span>Novo Lançamento</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Modal para Colar Dados Direto do Google Sheets -->
+  <div id="paste-modal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-2xl border border-slate-200 space-y-4">
+      <div class="flex items-start justify-between gap-4 border-b border-slate-100 pb-3">
+        <div>
+          <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
+            <i class="fa-solid fa-table text-brand-600"></i> Importar Todas as Linhas da Planilha Fatura 3.0
+          </h3>
+          <p class="text-xs text-slate-500 mt-1">
+            Abra sua planilha no Google Sheets, pressione <strong>Ctrl + A</strong> (selecionar tudo), depois <strong>Ctrl + C</strong> (copiar) e cole no campo abaixo:
+          </p>
+        </div>
+        <button onclick="closePasteModal()" class="text-slate-400 hover:text-slate-600 p-1">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+
+      <div>
+        <textarea id="paste-textarea" rows="8" placeholder="Cole aqui (Ctrl + V) as mais de 1.000 linhas copiadas do seu Google Sheets..."
+          class="w-full p-3 text-xs font-mono bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white"></textarea>
+        <p class="text-[11px] text-slate-400 mt-1.5">
+          Suporta cópia direta do Google Sheets (colunas separadas por Tab) ou arquivo CSV. Os dados ficam salvos automaticamente no seu navegador.
+        </p>
+      </div>
+
+      <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+        <button type="button" onclick="closePasteModal()" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 transition">
+          Cancelar
+        </button>
+        <button type="button" onclick="processPastedData()" class="px-5 py-2 rounded-xl text-xs font-semibold text-white bg-brand-600 hover:bg-brand-700 shadow-sm transition flex items-center gap-2">
+          <i class="fa-solid fa-cloud-arrow-up"></i> Carregar Todas as Linhas
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal de Conexão com Google Sheets (Apps Script Web App) -->
+  <div id="sheets-modal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-3xl w-full p-6 shadow-2xl border border-slate-200 space-y-4 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-start justify-between gap-4 border-b border-slate-100 pb-3">
+        <div>
+          <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
+            <i class="fa-brands fa-google-drive text-emerald-600"></i> Conexão Automática com Google Sheets
+          </h3>
+          <p class="text-xs text-slate-500 mt-1">
+            Vincule seu Apps Script para enviar novos lançamentos automaticamente para a planilha <strong>Fatura 3.0</strong>.
+          </p>
+        </div>
+        <button onclick="closeSheetsModal()" class="text-slate-400 hover:text-slate-600 p-1">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+
+      <!-- Abas do Modal -->
+      <div class="flex items-center gap-2 border-b border-slate-200 pb-2">
+        <button type="button" id="tab-sheets-url" onclick="switchSheetsTab('url')" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-brand-600 text-white transition">
+          1. Configurar URL
+        </button>
+        <button type="button" id="tab-sheets-code" onclick="switchSheetsTab('code')" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">
+          2. Código Apps Script
+        </button>
+      </div>
+
+      <!-- Conteúdo Aba 1: URL -->
+      <div id="panel-sheets-url" class="space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">URL do Aplicativo da Web (Google Apps Script)</label>
+          <input type="url" id="sheets-webapp-url" placeholder="https://script.google.com/macros/s/AKfycb.../exec"
+            class="w-full px-3 py-2 text-xs sm:text-sm font-mono bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white transition" />
+        </div>
+
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 text-xs text-slate-600 space-y-1.5">
+          <p class="font-semibold text-slate-800">Passo a passo rápido:</p>
+          <p>1. Na planilha <strong>Fatura 3.0</strong>, clique em <strong>Extensões &gt; Apps Script</strong>.</p>
+          <p>2. Vá na aba <strong>2. Código Apps Script</strong> ao lado, copie o código e cole substituindo o conteúdo do <code>Código.gs</code>.</p>
+          <p>3. Clique em <strong>Implantar &gt; Nova implantação</strong>, escolha o tipo <strong>Aplicativo da Web</strong>, marque <strong>Quem tem acesso: Qualquer pessoa</strong> e copie a URL gerada.</p>
+          <p>4. Cole a URL acima e clique em <strong>Salvar e Sincronizar</strong>.</p>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+          <button type="button" onclick="syncFromGoogleSheets()" class="px-4 py-2 rounded-xl text-xs font-semibold text-brand-700 bg-brand-50 hover:bg-brand-100 border border-brand-200 transition flex items-center gap-2">
+            <i class="fa-solid fa-rotate"></i> Puxar Dados da Planilha Agora
+          </button>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="closeSheetsModal()" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 transition">
+              Fechar
+            </button>
+            <button type="button" onclick="saveSheetsConfig()" class="px-5 py-2 rounded-xl text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 shadow-sm transition flex items-center gap-2">
+              <i class="fa-solid fa-floppy-disk"></i> Salvar e Sincronizar
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Conteúdo Aba 2: Código Apps Script -->
+      <div id="panel-sheets-code" class="hidden space-y-3">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold text-slate-700">Cole este código no seu Google Apps Script:</span>
+          <button type="button" onclick="copyAppsScriptCode()" class="px-3 py-1.5 rounded-xl text-xs font-semibold text-brand-700 bg-brand-50 hover:bg-brand-100 border border-brand-200 transition flex items-center gap-1.5">
+            <i class="fa-regular fa-copy"></i> Copiar Código
+          </button>
+        </div>
+        <pre id="apps-script-code" class="p-3.5 rounded-xl bg-slate-900 text-slate-100 text-[11px] font-mono overflow-x-auto leading-relaxed">const SHEET_NAME = 'Página1';
+
+function getTargetSheet() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  return ss.getSheetByName(SHEET_NAME) || ss.getSheets()[0];
+}
+
+function doGet(e) {
+  try {
+    const sheet = getTargetSheet();
+    const values = sheet.getDataRange().getValues();
+    return ContentService
+      .createTextOutput(JSON.stringify({ ok: true, rows: values }))
+      .setMimeType(ContentService.MimeType.JSON);
+  } catch (err) {
+    return ContentService
+      .createTextOutput(JSON.stringify({ ok: false, error: err.message }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+}
+
+function doPost(e) {
+  try {
+    const sheet = getTargetSheet();
+    const body = JSON.parse(e.postData.contents || '{}');
+    const items = Array.isArray(body.records) ? body.records : [];
+
+    items.forEach(r =&gt; {
+      sheet.appendRow([
+        r.ordem,
+        r.ano,
+        r.mes,
+        r.dataCompra || '',
+        r.cartao || '',
+        r.cliente || '',
+        r.produto || '',
+        r.loja || '',
+        r.parcela || '1 de 1',
+        Number(r.valor) || 0,
+        r.dataVenc || '',
+        r.dataPg || '',
+        r.situacao || '',
+        Number(r.valorPago) || 0,
+        r.status || 'Em Aberto',
+        r.obs || ''
+      ]);
+    });
+
+    return ContentService
+      .createTextOutput(JSON.stringify({ ok: true, added: items.length }))
+      .setMimeType(ContentService.MimeType.JSON);
+  } catch (err) {
+    return ContentService
+      .createTextOutput(JSON.stringify({ ok: false, error: err.message }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+}</pre>
+      </div>
+    </div>
+  </div>
+
+  <!-- Conteúdo Principal -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- Cards de KPIs Financeiros -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <!-- Total Filtrado -->
+      <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm flex items-start justify-between">
+        <div>
+          <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Volume Filtrado</p>
+          <h2 id="kpi-total" class="text-2xl font-bold text-slate-900 mt-1">R$ 0,00</h2>
+          <p id="kpi-count" class="text-xs text-slate-500 mt-1">0 lançamentos exibidos</p>
+        </div>
+        <div class="w-11 h-11 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center">
+          <i class="fa-solid fa-wallet text-lg"></i>
+        </div>
+      </div>
+
+      <!-- Contas Recebidas / Pagas -->
+      <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm flex items-start justify-between">
+        <div>
+          <p class="text-xs font-semibold uppercase tracking-wider text-emerald-600">Recebidas / Pagas</p>
+          <h2 id="kpi-paid" class="text-2xl font-bold text-emerald-600 mt-1">R$ 0,00</h2>
+          <p id="kpi-paid-count" class="text-xs text-slate-500 mt-1">0 parcelas quitadas</p>
+        </div>
+        <div class="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+          <i class="fa-solid fa-circle-check text-lg"></i>
+        </div>
+      </div>
+
+      <!-- Contas a Pagar / Em Aberto -->
+      <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm flex items-start justify-between">
+        <div>
+          <p class="text-xs font-semibold uppercase tracking-wider text-amber-600">A Receber / Em Aberto</p>
+          <h2 id="kpi-pending" class="text-2xl font-bold text-amber-600 mt-1">R$ 0,00</h2>
+          <p id="kpi-pending-count" class="text-xs text-slate-500 mt-1">0 parcelas pendentes</p>
+        </div>
+        <div class="w-11 h-11 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
+          <i class="fa-solid fa-clock text-lg"></i>
+        </div>
+      </div>
+
+      <!-- Clientes Ativos no Filtro -->
+      <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm flex items-start justify-between">
+        <div>
+          <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Clientes / Lojas</p>
+          <h2 id="kpi-clients" class="text-2xl font-bold text-slate-900 mt-1">0</h2>
+          <p id="kpi-stores" class="text-xs text-slate-500 mt-1">0 lojas distintas</p>
+        </div>
+        <div class="w-11 h-11 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center">
+          <i class="fa-solid fa-users text-lg"></i>
+        </div>
+      </div>
+    </section>
+
+    <!-- Resumo Rápido por Cliente (Pills Interativos) -->
+    <section class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-500 flex items-center gap-2">
+          <i class="fa-solid fa-user-tag text-brand-500"></i> Carteira de Clientes (Clique para filtrar)
+        </h3>
+        <button onclick="resetFilters()" class="text-xs font-medium text-brand-600 hover:text-brand-700">
+          Mostrar Todos
+        </button>
+      </div>
+      <div id="client-pills" class="flex flex-wrap gap-2">
+        <!-- Preenchido via JS -->
+      </div>
+    </section>
+
+    <!-- Painel de Filtros Avançados -->
+    <section class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
+        <div class="flex items-center gap-2">
+          <i class="fa-solid fa-filter text-brand-600"></i>
+          <h3 class="font-semibold text-slate-800 text-sm">Filtros de Pesquisa</h3>
+        </div>
+        <button onclick="resetFilters()" class="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-slate-800 transition self-start sm:self-auto">
+          <i class="fa-solid fa-rotate-left"></i> Limpar Filtros
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+        <!-- Busca Geral -->
+        <div class="lg:col-span-2">
+          <label class="block text-xs font-medium text-slate-600 mb-1">Buscar Produto / Obs.</label>
+          <div class="relative">
+            <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+            <input type="text" id="filter-search" placeholder="Ex: Fogão, Perfumes, Xiaomi..."
+              class="w-full pl-8 pr-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white transition" />
+          </div>
+        </div>
+
+        <!-- Filtro Cliente -->
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">Cliente</label>
+          <select id="filter-cliente" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white transition">
+            <option value="">Todos os Clientes</option>
+          </select>
+        </div>
+
+        <!-- Filtro Ano -->
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">Ano</label>
+          <select id="filter-ano" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white transition">
+            <option value="">Todos os Anos</option>
+          </select>
+        </div>
+
+        <!-- Filtro Mês -->
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">Mês</label>
+          <select id="filter-mes" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white transition">
+            <option value="">Todos os Meses</option>
+            <option value="Janeiro">Janeiro</option>
+            <option value="Fevereiro">Fevereiro</option>
+            <option value="Março">Março</option>
+            <option value="Abril">Abril</option>
+            <option value="Maio">Maio</option>
+            <option value="Junho">Junho</option>
+            <option value="Julho">Julho</option>
+            <option value="Agosto">Agosto</option>
+            <option value="Setembro">Setembro</option>
+            <option value="Outubro">Outubro</option>
+            <option value="Novembro">Novembro</option>
+            <option value="Dezembro">Dezembro</option>
+          </select>
+        </div>
+
+        <!-- Filtro Loja -->
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">Loja</label>
+          <select id="filter-loja" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white transition">
+            <option value="">Todas as Lojas</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Filtro de Status em Abas -->
+      <div class="flex flex-wrap items-center gap-2 pt-1">
+        <span class="text-xs font-medium text-slate-500 mr-1">Situação da Conta:</span>
+        <button type="button" data-status="" class="status-tab active px-3 py-1.5 rounded-xl text-xs font-semibold bg-brand-600 text-white transition">
+          Todas
+        </button>
+        <button type="button" data-status="Em Aberto" class="status-tab px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 transition">
+          A Pagar / Em Aberto
+        </button>
+        <button type="button" data-status="Pago" class="status-tab px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 transition">
+          Recebidas / Pagas
+        </button>
+      </div>
+    </section>
+
+    <!-- Formulário CRM: Lançar Nova Despesa / Conta a Pagar ou Recebida -->
+    <section id="form-section" class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 mb-5 border-b border-slate-100">
+        <div>
+          <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
+            <span class="w-7 h-7 rounded-lg bg-brand-100 text-brand-600 flex items-center justify-center text-xs">
+              <i class="fa-solid fa-plus"></i>
+            </span>
+            Lançar Nova Conta / Despesa Parcelada
+          </h3>
+          <p class="text-xs text-slate-500 mt-0.5">
+            Os novos registros (e suas parcelas) são adicionados automaticamente no final da tabela, mantendo a sequência da coluna <strong>Ordem</strong>.
+          </p>
+        </div>
+        <span class="text-xs font-medium px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600 self-start sm:self-auto">
+          Próxima Ordem: <strong id="next-order-badge">#99</strong>
+        </span>
+      </div>
+
+      <form id="new-entry-form" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <!-- Cliente -->
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Cliente *</label>
+          <input type="text" id="input-cliente" list="clientes-datalist" required placeholder="Nome do cliente"
+            class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white transition" />
+          <datalist id="clientes-datalist"></datalist>
+        </div>
+
+        <!-- Produto / Onde foi comprado -->
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Produto / Descrição *</label>
+          <input type="text" id="input-produto" required placeholder="Ex: Celular, Roupas, Fogão"
+            class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white transition" />
+        </div>
+
+        <!-- Qual Loja -->
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Loja (Onde foi comprado) *</label>
+          <input type="text" id="input-loja" list="lojas-datalist" required placeholder="Ex: Magalu, O Boticário"
+            class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white transition" />
+          <datalist id="lojas-datalist"></datalist>
+        </div>
+
+        <!-- Cartão -->
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Cartão / Forma Pgto</label>
+          <input type="text" id="input-cartao" placeholder="Ex: Nubank, Inter, Pix"
+            class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white transition" />
+        </div>
+
+        <!-- Data da Compra -->
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Data da Compra *</label>
+          <input type="date" id="input-data-compra" required
+            class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white transition" />
+        </div>
+
+        <!-- Ano da 1ª Fatura -->
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Ano (1ª Parcela) *</label>
+          <select id="input-ano" required
+            class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white transition">
+            <option value="2023">2023</option>
+            <option value="2024">2024</option>
+            <option value="2025">2025</option>
+            <option value="2026">2026</option>
+            <option value="2027">2027</option>
+          </select>
+        </div>
+
+        <!-- Mês da 1ª Fatura -->
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Mês (1ª Parcela) *</label>
+          <select id="input-mes" required class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white transition">
+            <option value="Janeiro">Janeiro</option>
+            <option value="Fevereiro">Fevereiro</option>
+            <option value="Março">Março</option>
+            <option value="Abril">Abril</option>
+            <option value="Maio">Maio</option>
+            <option value="Junho">Junho</option>
+            <option value="Julho">Julho</option>
+            <option value="Agosto">Agosto</option>
+            <option value="Setembro">Setembro</option>
+            <option value="Outubro">Outubro</option>
+            <option value="Novembro">Novembro</option>
+            <option value="Dezembro">Dezembro</option>
+          </select>
+        </div>
+
+        <!-- Data de Vencimento Base -->
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Dia de Vencimento</label>
+          <input type="number" id="input-dia-venc" min="1" max="31" value="7"
+            class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white transition" />
+        </div>
+
+        <!-- Valor da Parcela -->
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Valor da Parcela (R$) *</label>
+          <input type="number" id="input-valor" step="0.01" min="0.01" required placeholder="0,00"
+            class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white transition" />
+        </div>
+
+        <!-- Quantidade de Parcelas -->
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Quantidade de Parcelas *</label>
+          <input type="number" id="input-parcelas" min="1" max="48" value="1" required
+            class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white transition" />
+        </div>
+
+        <!-- Status Inicial (A Pagar ou Recebida/Paga) -->
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Tipo / Status *</label>
+          <select id="input-status" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white transition">
+            <option value="Em Aberto">Conta a Pagar / Receber (Em Aberto)</option>
+            <option value="Pago">Conta Recebida / Já Paga</option>
+          </select>
+        </div>
+
+        <!-- Observações -->
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Observações</label>
+          <input type="text" id="input-obs" placeholder="Anotação opcional..."
+            class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white transition" />
+        </div>
+
+        <!-- Botões do Formulário -->
+        <div class="sm:col-span-2 lg:col-span-4 flex flex-col sm:flex-row items-center justify-between gap-3 pt-3 border-t border-slate-100">
+          <p id="installment-preview" class="text-xs text-slate-500">
+            Preencha o valor e parcelas para visualizar o lançamento.
+          </p>
+          <div class="flex items-center gap-2 w-full sm:w-auto justify-end">
+            <button type="reset" class="px-4 py-2.5 rounded-xl text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 transition">
+              Limpar Campos
+            </button>
+            <button type="submit" class="px-5 py-2.5 rounded-xl text-xs font-semibold text-white bg-brand-600 hover:bg-brand-700 shadow-sm shadow-brand-600/20 flex items-center gap-2 transition">
+              <i class="fa-solid fa-check"></i> Adicionar ao Final da Tabela
+            </button>
+          </div>
+        </div>
+      </form>
+    </section>
+
+    <!-- Tabela de Dados (Espelho da Planilha Fatura 3.0) -->
+    <section class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+      <div class="p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h3 class="text-base font-bold text-slate-900">Base de Dados — Fatura 3.0 (Página1)</h3>
+          <p class="text-xs text-slate-500">
+            Novos lançamentos são inseridos na parte inferior da tabela. Clique no botão de status para dar baixa rápida.
+          </p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="scrollToBottomOfTable()" class="px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
+            <i class="fa-solid fa-arrow-down mr-1"></i> Ir para o Final
+          </button>
+        </div>
+      </div>
+
+      <!-- Wrapper Responsivo da Tabela -->
+      <div id="table-scroll-container" class="overflow-x-auto max-h-[540px] overflow-y-auto">
+        <table class="w-full text-left border-collapse text-xs sm:text-sm">
+          <thead class="bg-slate-50 text-slate-600 font-semibold uppercase text-[11px] tracking-wider sticky top-0 z-10 border-b border-slate-200">
+            <tr>
+              <th class="py-3 px-3">Ordem</th>
+              <th class="py-3 px-3">Ano</th>
+              <th class="py-3 px-3">Mês</th>
+              <th class="py-3 px-3">Compra</th>
+              <th class="py-3 px-3">Cartão</th>
+              <th class="py-3 px-3">Cliente</th>
+              <th class="py-3 px-3">Produto</th>
+              <th class="py-3 px-3">Loja</th>
+              <th class="py-3 px-3 text-center">Parcela</th>
+              <th class="py-3 px-3 text-right">Valor</th>
+              <th class="py-3 px-3">Vencimento</th>
+              <th class="py-3 px-3">Data Pg</th>
+              <th class="py-3 px-3">Situação</th>
+              <th class="py-3 px-3 text-right">Valor Pago</th>
+              <th class="py-3 px-3 text-center">Status</th>
+              <th class="py-3 px-3">Obs.</th>
+              <th class="py-3 px-3 text-center">Ação</th>
+            </tr>
+          </thead>
+          <tbody id="table-body" class="divide-y divide-slate-100 text-slate-700">
+            <!-- Linhas geradas dinamicamente via JS -->
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Rodapé da Tabela -->
+      <div class="bg-slate-50 px-5 py-3 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+        <span id="table-footer-info">Mostrando 0 registros</span>
+        <div class="flex items-center gap-3">
+          <button onclick="copyTableForSheets()" class="text-brand-600 hover:text-brand-800 font-medium inline-flex items-center gap-1">
+            <i class="fa-regular fa-copy"></i> Copiar linhas para colar no Google Sheets
+          </button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script src="js/app.js" defer></script>
+</body>
+</html>
